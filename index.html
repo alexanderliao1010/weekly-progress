@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>每週施工進度回報</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:#f3f5f4;color:#222;padding-bottom:80px}
+header{background:#2f6f4f;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:17px}
+header small{opacity:.85}
+nav{display:flex;background:#fff;border-bottom:1px solid #ddd;position:sticky;top:52px;z-index:4}
+nav button{flex:1;padding:12px 0;border:0;background:none;font-size:15px;color:#555}
+nav button.on{color:#2f6f4f;border-bottom:3px solid #2f6f4f;font-weight:700}
+main{padding:12px}
+.card{background:#fff;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+.card h3{margin:0 0 8px;font-size:16px}
+.bar{height:10px;background:#e3e8e5;border-radius:5px;overflow:hidden;margin:4px 0 10px}
+.bar i{display:block;height:100%;background:#4caf7a}
+.row{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #eee}
+.row .n{flex:1.3;font-size:15px}
+.row .n small{display:block;color:#888;font-size:11px}
+.row .c{flex:1;text-align:right;font-size:12px;color:#666}
+.row input{width:84px;font-size:18px;padding:8px;text-align:right;border:1px solid #bbb;border-radius:8px}
+label{display:block;font-size:13px;color:#555;margin:10px 0 3px}
+input[type=text],input[type=number],input[type=date],textarea,select{width:100%;font-size:16px;padding:9px;border:1px solid #bbb;border-radius:8px;background:#fff}
+textarea{min-height:56px}
+.btn{display:block;width:100%;padding:13px;border:0;border-radius:10px;background:#2f6f4f;color:#fff;font-size:16px;margin-top:10px}
+.btn.s{background:#e5ebe7;color:#2f6f4f}
+.btn.d{background:#fbe9e7;color:#c62828}
+.two{display:flex;gap:8px}.two>*{flex:1}
+.weekbar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.weekbar button{width:44px;height:44px;border:0;border-radius:8px;background:#fff;font-size:20px}
+.weekbar div{flex:1;text-align:center;font-weight:700}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;display:none;z-index:9}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{border:1px solid #ddd;padding:5px;text-align:center}
+th{background:#d9f5c9}
+.hint{font-size:12px;color:#888;margin-top:4px}
+.warn{color:#c62828}
+.sticky{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px 12px;border-top:1px solid #ddd;z-index:6}
+</style>
+</head>
+<body>
+<header><h1 id="ttl">每週施工進度回報</h1><small id="sub"></small></header>
+<nav>
+  <button data-t="in" class="on">本週輸入</button>
+  <button data-t="rp">進度總表</button>
+  <button data-t="st">基本資料</button>
+</nav>
+<main id="main"></main>
+<div id="toast"></div>
+
+<script>
+const DEF_ITEMS=[["備料",10],["放樣",10],["方管",10],["下骨料",10],["封板",20],["灌漿/塞棉",20],["批土",20]].map(([name,w])=>({name,w}));
+let D=null, tab='in', weekStart=null, sha=null;
+const LS='wp_data', LSC='wp_cfg';
+const cfg=()=>JSON.parse(localStorage.getItem(LSC)||'{}'); // {repo:"owner/progress-data",token:"..."}
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2200)}
+const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function sundayOf(d){const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-x.getDay());return x}
+function weekLabel(k){const s=new Date(k+'T00:00:00'),e=new Date(s);e.setDate(e.getDate()+6);return `${s.getMonth()+1}/${s.getDate()} ~ ${e.getMonth()+1}/${e.getDate()}`}
+function shiftWeek(k,n){const d=new Date(k+'T00:00:00');d.setDate(d.getDate()+7*n);return fmt(d)}
+function emptyData(){return{project:{name:'',gongwu:'',reporter:'',contractors:''},items:DEF_ITEMS,lines:[],weeks:{}}}
+
+/* ---------- 儲存 / 同步 ---------- */
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+const unb64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
+async function load(){
+  D=JSON.parse(localStorage.getItem(LS)||'null')||emptyData();
+  const c=cfg(); if(c.repo&&c.token){
+    try{
+      const r=await fetch(`https://api.github.com/repos/${c.repo}/contents/data.json`,{headers:{Authorization:'token '+c.token,Accept:'application/vnd.github+json'},cache:'no-store'});
+      if(r.status===200){const j=await r.json();sha=j.sha;D=JSON.parse(unb64(j.content));localStorage.setItem(LS,JSON.stringify(D))}
+      else if(r.status===404){sha=null}
+      else toast('讀取雲端失敗 '+r.status);
+    }catch(e){toast('離線，使用本機資料')}
+  }
+}
+async function save(){
+  localStorage.setItem(LS,JSON.stringify(D));
+  const c=cfg(); if(!(c.repo&&c.token)){toast('已存本機（尚未設定雲端）');return}
+  try{
+    const body={message:'update '+new Date().toISOString(),content:b64(JSON.stringify(D,null,1))};
+    if(sha)body.sha=sha;
+    let r=await fetch(`https://api.github.com/repos/${c.repo}/contents/data.json`,{method:'PUT',headers:{Authorization:'token '+c.token,Accept:'application/vnd.github+json'},body:JSON.stringify(body)});
+    if(r.status===409||r.status===422){ // sha 過期，重抓再存
+      const g=await fetch(`https://api.github.com/repos/${c.repo}/contents/data.json`,{headers:{Authorization:'token '+c.token},cache:'no-store'});
+      if(g.status===200){body.sha=(await g.json()).sha;r=await fetch(`https://api.github.com/repos/${c.repo}/contents/data.json`,{method:'PUT',headers:{Authorization:'token '+c.token},body:JSON.stringify(body)})}
+    }
+    if(r.ok){sha=(await r.json()).content.sha;toast('已儲存 ✔')}else toast('雲端儲存失敗 '+r.status+'（資料已存本機）');
+  }catch(e){toast('離線，已存本機')}
+}
+
+/* ---------- 計算 ---------- */
+// 累計至(含)某週的某線某工項數量
+function cum(lineId,item,upTo){let t=0;for(const k in D.weeks){if(k<=upTo)t+=Number(D.weeks[k]?.[lineId]?.[item]||0)}return t}
+function progress(line,upTo){let p=0;for(const it of D.items){const q=Number(line.qty)||0;if(q>0)p+=it.w*Math.min(cum(line.id,it.name,upTo)/q,1)}return p} // 以 % 計
+const uid=()=>'L'+Math.random().toString(36).slice(2,8);
+
+/* ---------- 畫面 ---------- */
+function render(){
+  $('#ttl').textContent=D.project.name||'每週施工進度回報';
+  $('#sub').textContent=[D.project.gongwu&&'工務：'+D.project.gongwu,D.project.reporter&&'報告人：'+D.project.reporter].filter(Boolean).join('　');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  ({in:vIn,rp:vRp,st:vSt})[tab]();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+
+function weekBar(){return `<div class="weekbar"><button onclick="goWeek(-1)">‹</button><div>${weekLabel(weekStart)}<br><small>${weekStart===fmt(sundayOf(new Date()))?'本週':weekStart===shiftWeek(fmt(sundayOf(new Date())),-1)?'上週':''}</small></div><button onclick="goWeek(1)">›</button></div>`}
+window.goWeek=n=>{weekStart=shiftWeek(weekStart,n);render()};
+
+function vIn(){
+  if(!D.lines.length){$('#main').innerHTML='<div class="card">還沒有樓層資料，請先到「基本資料」輸入一次。</div>';return}
+  let h=weekBar();
+  D.lines.forEach(L=>{
+    const p=progress(L,weekStart);
+    h+=`<div class="card"><h3>${esc(L.floor)}　${esc(L.line)}線　<small style="font-weight:400;color:#666">契約 ${L.qty}</small></h3>
+    <div>進度 <b id="p_${L.id}">${p.toFixed(2)}</b>%　實作 <b id="a_${L.id}">${(L.qty*p/100).toFixed(1)}</b></div><div class="bar"><i id="b_${L.id}" style="width:${Math.min(p,100)}%"></i></div>`;
+    D.items.forEach((it,i)=>{
+      const cur=D.weeks[weekStart]?.[L.id]?.[it.name]??'';
+      const c=cum(L.id,it.name,weekStart);
+      h+=`<div class="row"><div class="n">${esc(it.name)}<small>${it.w}%</small></div><div class="c">累計<br><b id="c_${L.id}_${i}">${c}</b> / ${L.qty}</div>
+      <input type="number" inputmode="decimal" placeholder="本週" value="${cur}" data-l="${L.id}" data-i="${esc(it.name)}" oninput="onIn(this,${i})"></div>`;
+    });
+    h+=`<label>備註</label><textarea data-note="${L.id}" onchange="onNote(this)">${esc(D.weeks[weekStart]?.[L.id]?.__note||'')}</textarea></div>`;
+  });
+  h+=`<div class="sticky"><button class="btn" style="margin:0" onclick="save()">儲存本週數量</button></div>`;
+  $('#main').innerHTML=h;
+}
+window.onIn=(el,i)=>{
+  const L=D.lines.find(x=>x.id===el.dataset.l),name=el.dataset.i;
+  D.weeks[weekStart]=D.weeks[weekStart]||{};D.weeks[weekStart][L.id]=D.weeks[weekStart][L.id]||{};
+  if(el.value==='')delete D.weeks[weekStart][L.id][name];else D.weeks[weekStart][L.id][name]=Number(el.value);
+  const c=cum(L.id,name,weekStart);$(`#c_${L.id}_${i}`).textContent=c;
+  $(`#c_${L.id}_${i}`).className=c>L.qty?'warn':'';
+  const p=progress(L,weekStart);$(`#p_${L.id}`).textContent=p.toFixed(2);$(`#a_${L.id}`).textContent=(L.qty*p/100).toFixed(1);$(`#b_${L.id}`).style.width=Math.min(p,100)+'%';
+  localStorage.setItem(LS,JSON.stringify(D));
+};
+window.onNote=el=>{const id=el.dataset.note;D.weeks[weekStart]=D.weeks[weekStart]||{};D.weeks[weekStart][id]=D.weeks[weekStart][id]||{};D.weeks[weekStart][id].__note=el.value;localStorage.setItem(LS,JSON.stringify(D))};
+
+function vRp(){
+  if(!D.lines.length){$('#main').innerHTML='<div class="card">尚無資料</div>';return}
+  let h=weekBar()+`<div class="card" style="padding:6px;overflow-x:auto"><table><tr><th>樓層</th><th>LINE</th><th>契約</th><th>實作</th><th>進度%</th></tr>`;
+  D.lines.forEach(L=>{const p=progress(L,weekStart);h+=`<tr><td>${esc(L.floor)}</td><td>${esc(L.line)}</td><td>${L.qty}</td><td>${(L.qty*p/100).toFixed(1)}</td><td>${p.toFixed(2)}%</td></tr>`});
+  h+='</table></div>';
+  D.lines.forEach(L=>{
+    h+=`<div class="card" style="padding:6px;overflow-x:auto"><b>${esc(L.floor)} ${esc(L.line)}線</b><table><tr><th>施工內容</th><th>%</th><th>數量</th><th>累計實作</th><th>本週</th></tr>`;
+    D.items.forEach(it=>{h+=`<tr><td>${esc(it.name)}</td><td>${it.w}%</td><td>${L.qty}</td><td>${cum(L.id,it.name,weekStart)}</td><td>${D.weeks[weekStart]?.[L.id]?.[it.name]??''}</td></tr>`});
+    const n=D.weeks[weekStart]?.[L.id]?.__note;h+=`</table>${n?`<div class="hint">備註：${esc(n)}</div>`:''}</div>`;
+  });
+  $('#main').innerHTML=h;
+}
+
+function vSt(){
+  const P=D.project,c=cfg();
+  let h=`<div class="card"><h3>工程資料</h3>
+  <label>工程名稱</label><input type="text" id="s_name" value="${esc(P.name)}">
+  <div class="two"><div><label>工務</label><input type="text" id="s_gw" value="${esc(P.gongwu)}"></div><div><label>報告人</label><input type="text" id="s_rp" value="${esc(P.reporter)}"></div></div>
+  <label>營造商（用 / 分隔）</label><input type="text" id="s_ct" value="${esc(P.contractors)}" placeholder="違欣/互助/大三億/根基/潤弘"></div>
+  <div class="card"><h3>樓層 / LINE線 / 契約數量</h3>`;
+  D.lines.forEach((L,i)=>{h+=`<div class="two" style="margin-bottom:6px"><input type="text" placeholder="樓層" value="${esc(L.floor)}" onchange="D.lines[${i}].floor=this.value"><input type="text" placeholder="LINE線" value="${esc(L.line)}" onchange="D.lines[${i}].line=this.value"><input type="number" inputmode="decimal" placeholder="契約數量" value="${L.qty}" onchange="D.lines[${i}].qty=Number(this.value)"><button class="btn d" style="margin:0;flex:0 0 44px;padding:0" onclick="delLine(${i})">✕</button></div>`});
+  h+=`<button class="btn s" onclick="addLine()">＋ 新增一列</button></div>
+  <div class="card"><h3>施工內容與權重(%)</h3>`;
+  D.items.forEach((it,i)=>{h+=`<div class="two" style="margin-bottom:6px"><input type="text" value="${esc(it.name)}" onchange="renameItem(${i},this.value)"><input type="number" inputmode="decimal" value="${it.w}" onchange="D.items[${i}].w=Number(this.value)"><button class="btn d" style="margin:0;flex:0 0 44px;padding:0" onclick="delItem(${i})">✕</button></div>`});
+  const sum=D.items.reduce((a,b)=>a+b.w,0);
+  h+=`<div class="hint ${sum!==100?'warn':''}">權重合計 ${sum}%${sum!==100?'（應為 100%）':''}</div><button class="btn s" onclick="addItem()">＋ 新增工項</button></div>
+  <button class="btn" onclick="saveSt()">儲存基本資料</button>
+  <div class="card" style="margin-top:14px"><h3>雲端同步（GitHub）</h3>
+  <label>資料 repo（私有，如 alexanderliao1010/progress-data）</label><input type="text" id="g_repo" value="${esc(c.repo||'')}">
+  <label>Token（fine-grained，只授權該 repo 的 Contents 讀寫）</label><input type="text" id="g_tok" value="${esc(c.token||'')}">
+  <button class="btn s" onclick="saveCfg()">儲存同步設定</button></div>`;
+  $('#main').innerHTML=h;
+}
+window.addLine=()=>{collectSt();D.lines.push({id:uid(),floor:'',line:'',qty:0});vSt()};
+window.delLine=i=>{if(confirm('刪除此列？該列已輸入的數量也會無法顯示'))collectSt(),D.lines.splice(i,1),vSt()};
+window.addItem=()=>{collectSt();D.items.push({name:'新工項',w:0});vSt()};
+window.delItem=i=>{if(confirm('刪除此工項？'))collectSt(),D.items.splice(i,1),vSt()};
+window.renameItem=(i,v)=>{const o=D.items[i].name;if(o===v)return;for(const k in D.weeks)for(const l in D.weeks[k])if(D.weeks[k][l][o]!==undefined){D.weeks[k][l][v]=D.weeks[k][l][o];delete D.weeks[k][l][o]}D.items[i].name=v};
+function collectSt(){const g=id=>document.getElementById(id);if(g('s_name')){D.project={name:g('s_name').value,gongwu:g('s_gw').value,reporter:g('s_rp').value,contractors:g('s_ct').value}}}
+window.saveSt=async()=>{collectSt();await save();render()};
+window.saveCfg=async()=>{localStorage.setItem(LSC,JSON.stringify({repo:$('#g_repo').value.trim(),token:$('#g_tok').value.trim()}));await load();render();toast('已更新同步設定')};
+window.save=save;
+
+(async()=>{weekStart=shiftWeek(fmt(sundayOf(new Date())),-1);await load();if(!D.lines.length)tab='st';render()})();
+</script>
+</body>
+</html>
