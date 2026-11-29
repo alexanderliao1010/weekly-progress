@@ -189,15 +189,31 @@ window.onNote=el=>{const p=P(),id=el.dataset.note;p.weeks[weekStart]=p.weeks[wee
 
 /* ---------- 進度總表 ---------- */
 function allProgress(){
-  let h=`<div class="card"><h3>全部工程進度（累計至 ${weekLabel(weekStart)}）</h3>`;
+  // 甘特式：橫軸為週，格內為當週進度增加(百分點)，右側為累計 bar
+  const keys=[];D.projects.forEach(q=>{Object.keys(q.weeks||{}).forEach(k=>keys.push(k))});
+  let end=weekStart;keys.forEach(k=>{if(k>end)end=k});
+  let start=keys.length?keys.reduce((m,k)=>k<m?k:m,weekStart):shiftWeek(weekStart,-3);
+  const lim=shiftWeek(end,-11);if(start<lim)start=lim;
+  const wks=[];for(let k=start;k<=end;k=shiftWeek(k,1))wks.push(k);
+  while(wks.length<4)wks.unshift(shiftWeek(wks[0],-1));
+  const md=k=>{const d=new Date(k+'T00:00:00');return (d.getMonth()+1)+'/'+d.getDate()};
+  const cell=(d,k)=>{
+    const sel=k===weekStart;
+    if(!(d>0.001))return `<td style="${sel?'background:#eef9e6;':''}"></td>`;
+    const a=Math.min(1,.18+d/12*.8);
+    return `<td style="background:rgba(60,160,110,${a.toFixed(2)});color:${a>.55?'#fff':'#134'};font-size:11px;${sel?'outline:2px solid #2f6f4f;outline-offset:-2px;':''}">+${d.toFixed(1)}</td>`;
+  };
+  let h=`<div class="card" style="padding:8px"><h3>進度甘特圖（累計至 ${weekLabel(weekStart)}）</h3><div style="overflow-x:auto"><table style="min-width:${150+wks.length*46+110}px;table-layout:fixed"><colgroup><col style="width:92px">${wks.map(()=>'<col style="width:46px">').join('')}<col style="width:110px"></colgroup><tr><th style="position:sticky;left:0;background:#d9f5c9">工程 / 線</th>${wks.map(k=>`<th style="font-size:11px;padding:4px 1px;${k===weekStart?'background:#7fcf9c':''}">${md(k)}</th>`).join('')}<th>累計</th></tr>`;
   D.projects.forEach(q=>{
-    const a=projAvg(q,weekStart);
-    h+=`<div style="margin-bottom:14px;${q.id===cur?'':'opacity:.95'}" onclick="gotoRp('${q.id}')"><div class="proj"><b>${esc(q.name||'(未命名工程)')}${q.id===cur?' ◀':''}</b><span class="pc" style="font-size:19px">${a.toFixed(1)}%</span></div><div class="bar"><i style="width:${Math.min(a,100)}%"></i></div>`;
-    q.lines.forEach(L=>{const v=progress(L,weekStart,q);h+=`<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding-left:8px;margin:3px 0"><span style="flex:0 0 74px">${esc(L.floor)} ${esc(L.line)}線</span><div class="bar" style="flex:1;margin:0;height:8px"><i style="width:${Math.min(v,100)}%"></i></div><b style="flex:0 0 52px;text-align:right">${v.toFixed(1)}%</b></div>`});
-    h+='</div>';
+    const cu=projAvg(q,weekStart);
+    h+=`<tr onclick="gotoRp('${q.id}')" style="background:#f3f8f5;font-weight:700"><td style="position:sticky;left:0;background:#f3f8f5;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${esc(q.name||'(未命名)')}${q.id===cur?' ◀':''}</td>${wks.map(k=>cell(projAvg(q,k)-projAvg(q,shiftWeek(k,-1)),k)).join('')}<td style="text-align:left"><div class="bar" style="margin:0 0 2px;height:8px"><i style="width:${Math.min(cu,100)}%"></i></div><span style="font-size:12px">${cu.toFixed(1)}%</span></td></tr>`;
+    q.lines.forEach(L=>{
+      const v=progress(L,weekStart,q);
+      h+=`<tr><td style="position:sticky;left:0;background:#fff;text-align:left;font-size:12px;padding-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(L.floor)} ${esc(L.line)}線</td>${wks.map(k=>cell(progress(L,k,q)-progress(L,shiftWeek(k,-1),q),k)).join('')}<td style="text-align:left"><div class="bar" style="margin:0 0 2px;height:6px"><i style="width:${Math.min(v,100)}%"></i></div><span style="font-size:12px">${v.toFixed(1)}%</span></td></tr>`;
+    });
   });
-  if(!D.projects.length)h+='<div class="hint">尚無工程</div>';
-  return h+'</div>';
+  if(!D.projects.length)h+=`<tr><td colspan="${wks.length+2}">尚無工程</td></tr>`;
+  return h+`</table></div><div class="hint">格內數字為該週進度增加（百分點），顏色愈深進度愈多；框線為目前選取的週。可左右滑動，點工程名稱可切換。</div></div>`;
 }
 window.gotoRp=id=>{cur=id;tab='rp';render()};
 function vRp(){
