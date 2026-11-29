@@ -87,9 +87,9 @@ const unb64=s=>decodeURIComponent(escape(atob(s.replace(/\n/g,''))));
 const H=()=>({Authorization:'token '+cfg().token,Accept:'application/vnd.github+json'});
 const API=p=>`https://api.github.com/repos/${cfg().repo}/contents/${p}`;
 function migrate(x){ // 舊版單一工程 → 多工程
-  if(x&&x.projects){x.contractors=x.contractors||DEF_CONTRACTORS.slice();return x}
-  if(x&&x.lines){const p=newProject();p.name=x.project?.name||'';p.gongwu=x.project?.gongwu||'';p.reporter=x.project?.reporter||'';p.contractors=x.project?.contractors||'';p.items=x.items;p.lines=x.lines;p.weeks=x.weeks||{};return{projects:[p],contractors:DEF_CONTRACTORS.slice()}}
-  return{projects:[],contractors:DEF_CONTRACTORS.slice()};
+  if(x&&x.projects){x.contractors=x.contractors||DEF_CONTRACTORS.slice();x.lists=x.lists||{gongwu:[],reporter:[]};return x}
+  if(x&&x.lines){const p=newProject();p.name=x.project?.name||'';p.gongwu=x.project?.gongwu||'';p.reporter=x.project?.reporter||'';p.contractors=x.project?.contractors||'';p.items=x.items;p.lines=x.lines;p.weeks=x.weeks||{};return{projects:[p],contractors:DEF_CONTRACTORS.slice(),lists:{gongwu:[],reporter:[]}}}
+  return{projects:[],contractors:DEF_CONTRACTORS.slice(),lists:{gongwu:[],reporter:[]}};
 }
 async function load(){
   D=migrate(JSON.parse(localStorage.getItem(LS)||'null'));
@@ -121,7 +121,7 @@ async function save(quiet){
 /* ---------- 計算 ---------- */
 function cum(L,item,upTo){const p=P();let t=0;for(const k in p.weeks){if(k<=upTo)t+=Number(p.weeks[k]?.[L]?.[item]||0)}return t}
 function progress(line,upTo,p=P()){let r=0;const q=Number(line.qty)||0;if(q>0)for(const it of p.items){let t=0;for(const k in p.weeks){if(k<=upTo)t+=Number(p.weeks[k]?.[line.id]?.[it.name]||0)}r+=it.w*Math.min(t/q,1)}return r}
-function projAvg(p){if(!p.lines.length)return 0;const tot=p.lines.reduce((a,l)=>a+(Number(l.qty)||0),0);if(!tot)return 0;const up='9999';return p.lines.reduce((a,l)=>a+progress(l,up,p)*(Number(l.qty)||0),0)/tot}
+function projAvg(p,up='9999'){if(!p.lines.length)return 0;const tot=p.lines.reduce((a,l)=>a+(Number(l.qty)||0),0);if(!tot)return 0;return p.lines.reduce((a,l)=>a+progress(l,up,p)*(Number(l.qty)||0),0)/tot}
 
 /* ---------- 導覽 ---------- */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
@@ -168,7 +168,7 @@ function vIn(){
     <div>進度 <b id="p_${L.id}">${pr.toFixed(2)}</b>%　實作 <b id="a_${L.id}">${(L.qty*pr/100).toFixed(1)}</b></div><div class="bar"><i id="b_${L.id}" style="width:${Math.min(pr,100)}%"></i></div>`;
     p.items.forEach((it,i)=>{
       const v=p.weeks[weekStart]?.[L.id]?.[it.name]??'';
-      h+=`<div class="row"><div class="n">${esc(it.name)}<small>${it.w}%</small></div><div class="c">累計<br><b id="c_${L.id}_${i}">${cum(L.id,it.name,weekStart)}</b> / ${L.qty}</div>
+      h+=`<div class="row"><div class="n">${esc(it.name)}<small>${it.w}%${it.area?' · '+it.area+' ㎡':''}</small></div><div class="c">累計<br><b id="c_${L.id}_${i}">${cum(L.id,it.name,weekStart)}</b> / ${L.qty}</div>
       <input type="number" inputmode="decimal" placeholder="本週" value="${v}" data-l="${L.id}" data-i="${esc(it.name)}" oninput="onIn(this,${i})"></div>`;
     });
     h+=`<label>備註</label><textarea data-note="${L.id}" onchange="onNote(this)">${esc(p.weeks[weekStart]?.[L.id]?.__note||'')}</textarea></div>`;
@@ -188,15 +188,27 @@ window.onIn=(el,i)=>{
 window.onNote=el=>{const p=P(),id=el.dataset.note;p.weeks[weekStart]=p.weeks[weekStart]||{};p.weeks[weekStart][id]=p.weeks[weekStart][id]||{};p.weeks[weekStart][id].__note=el.value;localStorage.setItem(LS,JSON.stringify(D))};
 
 /* ---------- 進度總表 ---------- */
+function allProgress(){
+  let h=`<div class="card"><h3>全部工程進度（累計至 ${weekLabel(weekStart)}）</h3>`;
+  D.projects.forEach(q=>{
+    const a=projAvg(q,weekStart);
+    h+=`<div style="margin-bottom:14px;${q.id===cur?'':'opacity:.95'}" onclick="gotoRp('${q.id}')"><div class="proj"><b>${esc(q.name||'(未命名工程)')}${q.id===cur?' ◀':''}</b><span class="pc" style="font-size:19px">${a.toFixed(1)}%</span></div><div class="bar"><i style="width:${Math.min(a,100)}%"></i></div>`;
+    q.lines.forEach(L=>{const v=progress(L,weekStart,q);h+=`<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding-left:8px;margin:3px 0"><span style="flex:0 0 74px">${esc(L.floor)} ${esc(L.line)}線</span><div class="bar" style="flex:1;margin:0;height:8px"><i style="width:${Math.min(v,100)}%"></i></div><b style="flex:0 0 52px;text-align:right">${v.toFixed(1)}%</b></div>`});
+    h+='</div>';
+  });
+  if(!D.projects.length)h+='<div class="hint">尚無工程</div>';
+  return h+'</div>';
+}
+window.gotoRp=id=>{cur=id;tab='rp';render()};
 function vRp(){
   const p=P();
-  if(!p.lines.length){$('#main').innerHTML='<div class="card">尚無資料</div>';return}
-  let h=weekBar()+`<div class="card" style="padding:6px;overflow-x:auto"><table><tr><th>樓層</th><th>LINE</th><th>營造商</th><th>契約</th><th>實作</th><th>進度%</th></tr>`;
+  if(!p.lines.length){$('#main').innerHTML=weekBar()+allProgress()+'<div class="card">此工程尚無樓層資料</div>';return}
+  let h=weekBar()+allProgress()+`<div class="card" style="padding:6px;overflow-x:auto"><b>${esc(p.name)}</b><table><tr><th>樓層</th><th>LINE</th><th>營造商</th><th>契約</th><th>實作</th><th>進度%</th></tr>`;
   p.lines.forEach(L=>{const pr=progress(L,weekStart);h+=`<tr><td>${esc(L.floor)}</td><td>${esc(L.line)}</td><td>${esc(L.contractor||'')}</td><td>${L.qty}</td><td>${(L.qty*pr/100).toFixed(1)}</td><td>${pr.toFixed(2)}%</td></tr>`});
   h+='</table></div>';
   p.lines.forEach(L=>{
-    h+=`<div class="card" style="padding:6px;overflow-x:auto"><b>${esc(L.floor)} ${esc(L.line)}線</b><table><tr><th>施工內容</th><th>%</th><th>數量</th><th>累計實作</th><th>本週</th></tr>`;
-    p.items.forEach(it=>{h+=`<tr><td>${esc(it.name)}</td><td>${it.w}%</td><td>${L.qty}</td><td>${cum(L.id,it.name,weekStart)}</td><td>${p.weeks[weekStart]?.[L.id]?.[it.name]??''}</td></tr>`});
+    h+=`<div class="card" style="padding:6px;overflow-x:auto"><b>${esc(L.floor)} ${esc(L.line)}線</b><table><tr><th>施工內容</th><th>%</th><th>平方米</th><th>數量</th><th>累計實作</th><th>本週</th></tr>`;
+    p.items.forEach(it=>{h+=`<tr><td>${esc(it.name)}</td><td>${it.w}%</td><td>${it.area??''}</td><td>${L.qty}</td><td>${cum(L.id,it.name,weekStart)}</td><td>${p.weeks[weekStart]?.[L.id]?.[it.name]??''}</td></tr>`});
     const n=p.weeks[weekStart]?.[L.id]?.__note;h+=`</table>${n?`<div class="hint">備註：${esc(n)}</div>`:''}</div>`;
   });
   h+=photoGrid();
@@ -294,19 +306,31 @@ function vSt(){
   <label>新增工程</label><div class="two"><input type="text" id="np" placeholder="新工程名稱" style="flex:2"><button class="btn s" style="margin:0;flex:1" onclick="addProj()">＋ 新增</button></div>
   <hr style="border:0;border-top:1px dashed #ddd;margin:14px 0 0">
   <label>工程名稱</label><input type="text" id="s_name" value="${esc(p.name)}">
-  <div class="two"><div><label>工務</label><input type="text" id="s_gw" value="${esc(p.gongwu)}"></div><div><label>報告人</label><input type="text" id="s_rp" value="${esc(p.reporter)}"></div></div>
+  <div class="two"><div><label>工務</label>${listSel('gongwu','gongwu',p.gongwu,'s_gw')}</div><div><label>報告人</label>${listSel('reporter','reporter',p.reporter,'s_rp')}</div></div>
 </div>
   <div class="card"><h3>樓層 / LINE線 / 契約數量</h3>`;
   p.lines.forEach((L,i)=>{h+=`<div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed #ddd"><div class="two" style="margin-bottom:6px"><input type="text" placeholder="樓層" value="${esc(L.floor)}" onchange="P().lines[${i}].floor=this.value"><input type="text" placeholder="LINE線" value="${esc(L.line)}" onchange="P().lines[${i}].line=this.value"><input type="number" inputmode="decimal" placeholder="契約數量" value="${L.qty}" onchange="P().lines[${i}].qty=Number(this.value)"><button class="btn d" style="margin:0;flex:0 0 44px;padding:0" onclick="delLine(${i})">✕</button></div>${ctSelect(L,i)}</div>`});
   h+=`<button class="btn s" onclick="addLine()">＋ 新增一列</button></div>
-  <div class="card"><h3>施工內容與權重(%)</h3>`;
-  p.items.forEach((it,i)=>{h+=`<div class="two" style="margin-bottom:6px"><input type="text" value="${esc(it.name)}" onchange="renameItem(${i},this.value)"><input type="number" inputmode="decimal" value="${it.w}" onchange="P().items[${i}].w=Number(this.value)"><button class="btn d" style="margin:0;flex:0 0 44px;padding:0" onclick="delItem(${i})">✕</button></div>`});
+  <div class="card"><h3>施工內容 / 權重(%) / 平方米數</h3>`;
+  p.items.forEach((it,i)=>{h+=`<div class="two" style="margin-bottom:6px"><input type="text" value="${esc(it.name)}" onchange="renameItem(${i},this.value)" style="flex:1.6"><input type="number" inputmode="decimal" placeholder="權重%" value="${it.w}" onchange="P().items[${i}].w=Number(this.value)"><input type="number" inputmode="decimal" placeholder="平方米" value="${it.area??''}" onchange="P().items[${i}].area=this.value===''?'':Number(this.value)"><button class="btn d" style="margin:0;flex:0 0 44px;padding:0" onclick="delItem(${i})">✕</button></div>`});
   const sum=p.items.reduce((a,b)=>a+b.w,0);
   h+=`<div class="hint ${sum!==100?'warn':''}">權重合計 ${sum}%${sum!==100?'（應為 100%）':''}</div><button class="btn s" onclick="addItem()">＋ 新增工項</button></div>
   <button class="btn" onclick="saveSt()">儲存設定</button>
   <button class="btn d" style="margin-top:20px" onclick="delProj()">刪除此工程</button>`;
   $('#main').innerHTML=h;
 }
+function listSel(key,field,val,id){
+  const list=(D.lists[key]||[]).slice();if(val&&!list.includes(val))list.push(val);
+  return `<select id="${id}" onchange="pickList('${key}','${field}',this)"><option value="">未指定</option>`+list.map(c=>`<option value="${esc(c)}"${c===val?' selected':''}>${esc(c)}</option>`).join('')+`<option value="__other">＋ 自行輸入…</option></select>`;
+}
+window.pickList=(key,field,el)=>{
+  collectSt();const p=P();
+  if(el.value==='__other'){
+    const v=(prompt('請輸入名稱')||'').trim();
+    if(v){D.lists[key]=D.lists[key]||[];if(!D.lists[key].includes(v))D.lists[key].push(v);p[field]=v}
+  }else p[field]=el.value;
+  vSt();
+};
 function ctSelect(L,i){
   const list=D.contractors.slice();if(L.contractor&&!list.includes(L.contractor))list.push(L.contractor);
   return `<select onchange="pickCt(${i},this)"><option value="">營造商：未指定</option>`+list.map(c=>`<option value="${esc(c)}"${c===L.contractor?' selected':''}>${esc(c)}</option>`).join('')+`<option value="__other">＋ 自行輸入…</option></select>`;
@@ -319,10 +343,10 @@ window.pickCt=(i,el)=>{
   }else L.contractor=el.value;
   vSt();
 };
-function collectSt(){const g=id=>document.getElementById(id);if(g('s_name')){const p=P();p.name=g('s_name').value;p.gongwu=g('s_gw').value;p.reporter=g('s_rp').value;}}
+function collectSt(){const g=id=>document.getElementById(id);if(g('s_name')){const p=P();p.name=g('s_name').value;if(g('s_gw').value!=='__other')p.gongwu=g('s_gw').value;if(g('s_rp').value!=='__other')p.reporter=g('s_rp').value;}}
 window.addLine=()=>{collectSt();P().lines.push({id:uid('L'),floor:'',line:'',qty:0,contractor:''});vSt()};
 window.delLine=i=>{if(confirm('刪除此列？'))collectSt(),P().lines.splice(i,1),vSt()};
-window.addItem=()=>{collectSt();P().items.push({name:'新工項',w:0});vSt()};
+window.addItem=()=>{collectSt();P().items.push({name:'新工項',w:0,area:''});vSt()};
 window.delItem=i=>{if(confirm('刪除此工項？'))collectSt(),P().items.splice(i,1),vSt()};
 window.renameItem=(i,v)=>{const p=P(),o=p.items[i].name;if(o===v)return;for(const k in p.weeks)for(const l in p.weeks[k])if(p.weeks[k][l][o]!==undefined){p.weeks[k][l][v]=p.weeks[k][l][o];delete p.weeks[k][l][o]}p.items[i].name=v};
 window.saveSt=async()=>{collectSt();await save();render()};
