@@ -50,6 +50,26 @@ th{background:#d9f5c9}
 #viewer{position:fixed;inset:0;background:#000e;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;padding:10px}
 #viewer img{max-width:100%;max-height:75vh}
 #viewer .two{width:100%;max-width:420px;margin-top:12px}
+#pv{display:none;position:fixed;inset:0;background:#6b6b6b;z-index:40;overflow:auto}
+#pv-bar{position:sticky;top:0;display:flex;gap:8px;padding:8px;background:#333;z-index:2}
+#pv-bar .btn{margin:0;padding:10px}
+#pv-paper{width:794px;min-height:1123px;background:#fff;margin:8px auto;padding:30px 34px;color:#111;pointer-events:none}
+#pv-paper .card{box-shadow:none;border:1px solid #ccc;padding:8px!important;break-inside:avoid;margin-bottom:10px}
+#pv-paper table{min-width:0!important;width:100%;table-layout:auto!important}
+#pv-paper col{width:auto!important}
+#pv-paper td,#pv-paper th{padding:3px 2px}
+#pv-paper [style*="sticky"]{position:static!important}
+#pv-paper .ghint{display:none}
+#pv-paper .pv-head{border-bottom:2px solid #2f6f4f;margin-bottom:10px;padding-bottom:6px}
+#pv-paper .pv-head h2{margin:0 0 4px;font-size:20px}
+@media print{
+  body>*:not(#pv){display:none!important}
+  body{background:#fff;padding:0}
+  #pv{position:static;display:block!important;background:#fff;overflow:visible}
+  #pv-bar{display:none}
+  #pv-paper{zoom:1!important;margin:0;padding:0;width:auto;min-height:0}
+  @page{size:A4;margin:10mm}
+}
 </style>
 </head>
 <body>
@@ -62,6 +82,7 @@ th{background:#d9f5c9}
 </nav>
 <main id="main"></main>
 <div id="toast"></div>
+<div id="pv"><div id="pv-bar"><button class="btn" onclick="doPrint()">🖨 列印 / 存成 PDF</button><button class="btn s" onclick="closePv()">關閉預覽</button></div><div id="pv-paper"></div></div>
 <div id="viewer"><img id="vimg"><div class="two"><button class="btn d" id="vdel">刪除</button><button class="btn s" onclick="closeV()">關閉</button></div></div>
 
 <script>
@@ -173,7 +194,7 @@ function vIn(){
     });
     h+=`<label>備註</label><textarea data-note="${L.id}" onchange="onNote(this)">${esc(p.weeks[weekStart]?.[L.id]?.__note||'')}</textarea></div>`;
   });
-  h+=photoUploadCard()+photoGrid();
+  h+=photoUploadCard()+photoGrid()+pdfUploadCard()+pdfList();
   h+=`<div class="sticky"><button class="btn" style="margin:0" onclick="save()">儲存本週數量</button></div>`;
   $('#main').innerHTML=h;hydrate();
 }
@@ -213,13 +234,11 @@ function allProgress(){
     });
   });
   if(!D.projects.length)h+=`<tr><td colspan="${wks.length+2}">尚無工程</td></tr>`;
-  return h+`</table></div><div class="hint">格內數字為該週進度增加（百分點），顏色愈深進度愈多；框線為目前選取的週。可左右滑動，點工程名稱可切換。</div></div>`;
+  return h+`</table></div><div class="hint ghint">格內數字為該週進度增加（百分點），顏色愈深進度愈多；框線為目前選取的週。可左右滑動，點工程名稱可切換。</div></div>`;
 }
 window.gotoRp=id=>{cur=id;tab='rp';render()};
-function vRp(){
-  const p=P();
-  if(!p.lines.length){$('#main').innerHTML=weekBar()+allProgress()+'<div class="card">此工程尚無樓層資料</div>';return}
-  let h=weekBar()+allProgress()+`<div class="card" style="padding:6px;overflow-x:auto"><b>${esc(p.name)}</b><table><tr><th>樓層</th><th>LINE</th><th>營造商</th><th>契約</th><th>實作</th><th>進度%</th></tr>`;
+function rpTables(p){
+  let h=`<div class="card" style="padding:6px;overflow-x:auto"><b>${esc(p.name)}</b><table><tr><th>樓層</th><th>LINE</th><th>營造商</th><th>契約</th><th>實作</th><th>進度%</th></tr>`;
   p.lines.forEach(L=>{const pr=progress(L,weekStart);h+=`<tr><td>${esc(L.floor)}</td><td>${esc(L.line)}</td><td>${esc(L.contractor||'')}</td><td>${L.qty}</td><td>${(L.qty*pr/100).toFixed(1)}</td><td>${pr.toFixed(2)}%</td></tr>`});
   h+='</table></div>';
   p.lines.forEach(L=>{
@@ -227,9 +246,25 @@ function vRp(){
     p.items.forEach(it=>{h+=`<tr><td>${esc(it.name)}</td><td>${it.w}%</td><td>${L.qty}</td><td>${cum(L.id,it.name,weekStart)}</td><td>${p.weeks[weekStart]?.[L.id]?.[it.name]??''}</td></tr>`});
     const n=p.weeks[weekStart]?.[L.id]?.__note;h+=`</table>${n?`<div class="hint">備註：${esc(n)}</div>`:''}</div>`;
   });
-  h+=photoGrid();
-  $('#main').innerHTML=h;hydrate();
+  return h;
 }
+function vRp(){
+  const p=P();
+  const btn=`<button class="btn s" style="margin:0 0 12px" onclick="openPrint()">🖨 列印 PDF（先預覽）</button>`;
+  if(!p.lines.length){$('#main').innerHTML=btn+weekBar()+allProgress()+'<div class="card">此工程尚無樓層資料</div>';return}
+  $('#main').innerHTML=btn+weekBar()+allProgress()+rpTables(p)+photoGrid()+pdfList();hydrate();
+}
+/* ---------- 列印 PDF（不含照片，先預覽） ---------- */
+function fitPaper(){const el=$('#pv-paper');el.style.zoom=Math.min(1,(window.innerWidth-16)/794)}
+window.openPrint=()=>{
+  const p=P();
+  const head=`<div class="pv-head"><h2>${esc(p.name||'(未命名工程)')}　每週施工進度回報</h2><div style="font-size:13px">週期：${weekLabel(weekStart)}　　工務：${esc(p.gongwu||'')}　　報告人：${esc(p.reporter||'')}</div></div>`;
+  $('#pv-paper').innerHTML=head+allProgress()+(p.lines.length?rpTables(p):'');
+  $('#pv').style.display='block';$('#pv').scrollTop=0;fitPaper();
+};
+window.closePv=()=>{$('#pv').style.display='none'};
+window.doPrint=()=>{window.print()};
+window.addEventListener('resize',()=>{if($('#pv').style.display==='block')fitPaper()});
 
 /* ---------- 照片（壓縮後上傳） ---------- */
 const MAX_FULL=1024,Q_FULL=.6,MAX_THUMB=240,Q_THUMB=.5;
@@ -252,9 +287,11 @@ async function putFile(path,b64c){
 const urlCache=new Map();
 async function photoUrl(path){
   if(urlCache.has(path))return urlCache.get(path);
-  const r=await fetch(API(path),{headers:{Authorization:'token '+cfg().token,Accept:'application/vnd.github.raw'}});
-  if(!r.ok)return '';
-  const u=URL.createObjectURL(await r.blob());urlCache.set(path,u);return u;
+  try{
+    const r=await fetch(API(path),{headers:{Authorization:'token '+cfg().token,Accept:'application/vnd.github.raw'}});
+    if(!r.ok)return '';
+    const u=URL.createObjectURL(await r.blob());urlCache.set(path,u);return u;
+  }catch(e){return ''}
 }
 function photoUploadCard(){
   const p=P(),c=cfg();
@@ -312,6 +349,60 @@ $('#vdel').onclick=async()=>{
       await fetch(API(path),{method:'DELETE',headers:H(),body:JSON.stringify({message:'del photo',sha:s})});
   }catch(e){}
   p.photos[curPhoto.wk].splice(curPhoto.i,1);await save(true);closeV();render();toast('已刪除');
+};
+
+/* ---------- PDF 檔案（不壓縮，直接上傳） ---------- */
+const MAX_PDF_MB=20;
+const fsize=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+function pdfUploadCard(){
+  const c=cfg();
+  return `<div class="card"><h3>📄 本週 PDF 檔上傳</h3>${c.repo&&c.token?'':'<div class="hint warn">需先設定雲端同步才能上傳。</div>'}
+  <label>說明（選填，例如「放樣檢查表」）</label><input type="text" id="pdf_note">
+  <input type="file" id="pdf_file" accept="application/pdf,.pdf" multiple style="display:none" onchange="onPdfs(this)">
+  <button class="btn" onclick="$('#pdf_file').click()">📄 選擇 PDF 檔</button>
+  <div class="hint">單檔上限 ${MAX_PDF_MB} MB，PDF 會原樣上傳、不壓縮。</div></div>`;
+}
+function pdfList(){
+  const p=P(),list=(p.files||{})[weekStart]||[];
+  return `<div class="card"><h3>${weekLabel(weekStart)} PDF 檔案（${list.length}）</h3>`+(list.length?list.map((x,i)=>`<div class="row"><div class="n" style="flex:2;word-break:break-all">📄 ${esc(x.name)}<small>${fsize(x.size||0)}${x.note?' ｜ '+esc(x.note):''}</small></div><button class="btn s" style="margin:0;width:64px;padding:9px 0" onclick="openPdf(${i})">開啟</button><button class="btn d" style="margin:0;width:48px;padding:9px 0" onclick="delPdf(${i})">✕</button></div>`).join(''):'<div class="hint">本週尚無 PDF 檔</div>')+'</div>';
+}
+window.onPdfs=async el=>{
+  const files=[...el.files];el.value='';if(!files.length)return;
+  const c=cfg();if(!(c.repo&&c.token)){toast('請先設定雲端同步');return}
+  const p=P(),wk=weekStart,note=$('#pdf_note').value.trim();
+  p.files=p.files||{};p.files[wk]=p.files[wk]||[];
+  let ok=0;
+  for(let i=0;i<files.length;i++){
+    const f=files[i];
+    if(!/\.pdf$/i.test(f.name)&&f.type!=='application/pdf'){toast('「'+f.name+'」不是 PDF',3000);continue}
+    if(f.size>MAX_PDF_MB*1048576){toast('「'+f.name+'」超過 '+MAX_PDF_MB+' MB，未上傳',3500);continue}
+    try{
+      toast(`上傳 PDF ${i+1}/${files.length} …`,0);
+      const id=uid('D'),path=`files/${p.id}/${wk}/${Date.now()}_${id}.pdf`;
+      const sh=await putFile(path,await blobB64(f));
+      p.files[wk].push({id,name:f.name,path,sha:sh,size:f.size,note,t:Date.now()});ok++;
+    }catch(e){toast('「'+f.name+'」失敗：'+e.message,3500);break}
+  }
+  if(ok){await save(true);toast(`已上傳 ${ok} 個 PDF ✔`)}
+  if(cur===p.id&&weekStart===wk)render();
+};
+window.openPdf=async i=>{
+  const x=P().files[weekStart][i];
+  const w=window.open('about:blank');
+  try{
+    toast('載入 PDF …',0);
+    const r=await fetch(API(x.path),{headers:{Authorization:'token '+cfg().token,Accept:'application/vnd.github.raw'}});
+    if(!r.ok)throw new Error(r.status);
+    const u=URL.createObjectURL(new Blob([await r.blob()],{type:'application/pdf'}));
+    toast('',1);
+    if(w)w.location=u;else{const a=document.createElement('a');a.href=u;a.download=x.name;a.click()}
+  }catch(e){if(w)w.close();toast('開啟失敗：'+e.message,3000)}
+};
+window.delPdf=async i=>{
+  if(!confirm('刪除這個 PDF？'))return;
+  const p=P(),x=p.files[weekStart][i];
+  try{await fetch(API(x.path),{method:'DELETE',headers:H(),body:JSON.stringify({message:'del pdf',sha:x.sha})})}catch(e){}
+  p.files[weekStart].splice(i,1);await save(true);render();toast('已刪除');
 };
 
 /* ---------- 設定 ---------- */
