@@ -5,61 +5,165 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>每週工作回報</title>
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--ink:#1f2933;--sub:#6b7785;--line:#e3e7ec;--pri:#1f5fbf;--ok:#1a8f4c;--warn:#d98a00;--bad:#d03a3a}
+:root{
+  --bg: #f5f6f3;
+  --surface: #ffffff;
+  --surface-2: #eef1ec;
+  --border: #dde2da;
+  --border-input: #738077;
+  --text: #1a2320;
+  --text-muted: #54605a;
+  --accent: #0e6a5b;
+  --on-accent: #ffffff;
+  --accent-soft: #dff1ec;
+  --on-accent-soft: #0a4d42;
+  --danger: #b3261e;
+  --danger-soft: #fdebe9;
+  --success: #17743f;
+  --success-soft: #e3f4ea;
+  --warning-soft: #fff3d1;
+  --on-warning-soft: #6b4500;
+  --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 12px/16px;
+  --text-sm: 14px/20px;
+  --text-base: 16px/24px;
+  --text-lg: 18px/26px;
+  --text-xl: 24px/32px;
+  --text-kpi: 28px/32px;
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(20,35,30,.05), 0 2px 8px rgba(20,35,30,.05);
+  --shadow-pop: 0 16px 40px rgba(20,35,30,.22);
+  --shadow-bar: 0 -4px 16px rgba(20,35,30,.08);
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-ease: cubic-bezier(.2,.8,.2,1);
+}
+
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
-header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:10px 12px}
-header .row{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
-header h1{font-size:17px;margin:0}
-header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:14px}
-.weeknav{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px}
-.weeknav b{font-size:15px}
-#sync{font-size:12px;opacity:.95}
-#who{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line)}
-#who button{flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-size:14px}
-#who button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
-main{padding:12px 12px 90px;max-width:980px;margin:0 auto}
-.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
-.card h2{font-size:16px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
-.card h3{font-size:14px;margin:10px 0 6px;color:var(--sub)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font-sans);background:var(--bg);color:var(--text);font:400 var(--text-base)/1 var(--font-sans);line-height:24px;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---------- 標題列 ---------- */
+header{position:sticky;top:0;z-index:5;background:var(--accent);color:var(--on-accent);padding:10px 16px 12px;box-shadow:0 2px 10px rgba(14,60,50,.25)}
+header .row{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;max-width:860px;margin:0 auto}
+header h1{font-size:18px;line-height:26px;margin:0;font-weight:700;letter-spacing:.02em}
+header h1 small{font-weight:500;background:rgba(255,255,255,.2);padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:2px}
+header .row>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+header button{background:rgba(255,255,255,.16);color:var(--on-accent);border:1px solid rgba(255,255,255,.28);border-radius:var(--radius-sm);min-height:36px;padding:0 12px;font:600 14px/1 var(--font-sans);cursor:pointer;transition:background var(--motion-fast)}
+header button:hover{background:rgba(255,255,255,.28)}
+header button:active{transform:translateY(1px)}
+#sync{font-size:12px;opacity:.92;max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.weeknav{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px auto 0;max-width:860px}
+.weeknav b{font-size:16px;font-weight:700;min-width:150px;text-align:center}
+.weeknav button:first-child,.weeknav button:nth-child(3){width:40px;padding:0;font-size:20px}
+
+/* ---------- 人員分頁 ---------- */
+#who{display:flex;gap:8px;padding:12px 16px;overflow-x:auto;background:var(--surface);border-bottom:1px solid var(--border);scrollbar-width:none}
+#who::-webkit-scrollbar{display:none}
+#who button{flex:0 0 auto;min-height:36px;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:var(--radius-pill);padding:0 16px;font:600 14px/1 var(--font-sans);cursor:pointer;transition:background var(--motion-fast),color var(--motion-fast)}
+#who button:hover{background:var(--surface-2)}
+#who button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+main{padding:16px 16px 110px;max-width:860px;margin:0 auto}
+
+/* ---------- 卡片 ---------- */
+.card{background:var(--surface);border-radius:var(--radius-lg);padding:16px;margin-bottom:16px;box-shadow:var(--shadow-card)}
+.card h2{font:700 var(--text-lg) var(--font-sans);margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2>span:not(.tag){display:flex;gap:6px;flex-wrap:wrap}
+.card h2 .tag{background:var(--accent-soft);color:var(--on-accent-soft);font-weight:700;font-size:13px;padding:2px 10px;margin-left:0}
+.card h3{font:700 13px/20px var(--font-sans);margin:16px 0 8px;color:var(--text-muted);letter-spacing:.04em}
+.card h3:first-of-type{margin-top:4px}
+
+/* ---------- 數據磚與進度條 ---------- */
 .kpi{display:flex;gap:8px;flex-wrap:wrap}
-.kpi div{flex:1 1 90px;background:var(--bg);border-radius:10px;padding:8px;text-align:center}
-.kpi b{display:block;font-size:20px}
-.kpi span{font-size:12px;color:var(--sub)}
-.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
-.bar i{display:block;height:100%;background:var(--ok)}
+.kpi div{flex:1 1 96px;background:var(--surface-2);border-radius:var(--radius-md);padding:12px 8px;text-align:center}
+.kpi b{display:block;font:700 var(--text-kpi) var(--font-sans);letter-spacing:-.01em}
+.kpi span{font-size:12px;line-height:16px;color:var(--text-muted);font-weight:500}
+.bar{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:999px;transition:width var(--motion-base) var(--motion-ease)}
+
+/* ---------- 表格(每日例行) ---------- */
+.scroll{overflow-x:auto;margin:0 -4px;padding:0 4px}
 table{width:100%;border-collapse:collapse}
-th,td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--line);font-size:13px}
+th,td{padding:8px 4px;text-align:center;border-bottom:1px solid var(--border);font-size:14px}
+th{font-size:12px;line-height:16px;color:var(--text-muted);font-weight:600}
 td.t,th.t{text-align:left}
-input[type=checkbox]{width:20px;height:20px}
-input[type=text],input[type=password],input[type=date],input[type=number],select,textarea{width:100%;padding:7px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;font-family:inherit}
-textarea{min-height:56px;resize:vertical}
-.item{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px}
-.item.late{border-color:var(--bad);background:#fff6f6}
-.item.done{opacity:.6}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+td.t{font-weight:500;min-width:96px}
+tr:last-child td{border-bottom:0}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);cursor:pointer;margin:0}
+td input[type=checkbox]{display:block;margin:0 auto}
+label.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;color:var(--text);margin:0}
+
+/* ---------- 表單 ---------- */
+input[type=text],input[type=password],input[type=date],input[type=number],select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1.5px solid var(--border-input);border-radius:var(--radius-sm);font:400 16px/24px var(--font-sans);background:var(--surface);color:var(--text);transition:box-shadow var(--motion-fast),border-color var(--motion-fast)}
+textarea{min-height:76px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+label{font-size:12px;line-height:16px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .grid .full{grid-column:1/-1}
-label{font-size:12px;color:var(--sub);display:block;margin-bottom:2px}
-.btn{border:0;background:var(--pri);color:#fff;border-radius:8px;padding:8px 12px;font-size:14px}
-.btn.g{background:#fff;color:var(--pri);border:1px solid var(--pri)}
-.btn.r{background:#fff;color:var(--bad);border:1px solid var(--bad);padding:4px 8px;font-size:12px}
-.btn.s{padding:5px 10px;font-size:13px}
-.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:var(--bg);color:var(--sub);margin-left:4px}
-.tag.late{background:var(--bad);color:#fff}
-.muted{color:var(--sub);font-size:13px}
-.warn{background:#fff8e6;border:1px solid #f0d58a;border-radius:10px;padding:8px;margin-bottom:12px;font-size:13px}
-dialog{border:0;border-radius:14px;padding:16px;width:min(92vw,420px)}
-dialog::backdrop{background:rgba(0,0,0,.4)}
-.scroll{overflow-x:auto}
 fieldset{border:0;padding:0;margin:0;min-width:0}
-#savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding:10px 12px;display:none;align-items:center;justify-content:space-between;gap:10px}
-#savebar.dirty{background:#fff8e6}
+fieldset:disabled input,fieldset:disabled select,fieldset:disabled textarea{background:var(--surface-2);border-color:var(--border);color:var(--text);cursor:default}
+fieldset:disabled .btn:not(.keep){display:none}
+
+/* ---------- 按鈕 ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1.5px solid var(--accent);background:var(--accent);color:var(--on-accent);border-radius:var(--radius-sm);padding:0 16px;font:600 14px/1 var(--font-sans);cursor:pointer;transition:background var(--motion-fast),transform var(--motion-fast)}
+.btn:hover{background:#0a574b;border-color:#0a574b}
+.btn:active{transform:translateY(1px)}
+.btn.g{background:var(--surface);color:var(--accent)}
+.btn.g:hover{background:var(--accent-soft)}
+.btn.r{background:var(--surface);color:var(--danger);border-color:var(--danger);min-height:36px;padding:0 12px;font-size:13px}
+.btn.r:hover{background:var(--danger-soft)}
+.btn.s{min-height:36px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---------- 項目卡(專案 / 交辦) ---------- */
+.item{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:var(--radius-md);padding:12px;margin-bottom:12px}
+.item.late{border-color:var(--danger);background:var(--danger-soft)}
+.item.done{border-left-color:var(--success);opacity:.7}
+.item>div:last-child:not(.grid){margin-top:8px}
+
+/* ---------- 標籤 / 提示 ---------- */
+.tag{display:inline-block;font-size:12px;line-height:16px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--text-muted);margin-left:6px;vertical-align:1px}
+.tag.late{background:var(--danger);color:var(--on-accent)}
+.muted{color:var(--text-muted);font-size:13px;line-height:20px}
+.empty{color:var(--text-muted);font-size:14px;text-align:center;padding:20px 12px;border:1.5px dashed var(--border);border-radius:var(--radius-md);background:var(--bg)}
+.warn{background:var(--warning-soft);color:var(--on-warning-soft);border-radius:var(--radius-md);padding:12px 14px;margin-bottom:16px;font-size:14px;line-height:22px}
+details>summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:600;color:var(--accent)}
+
+/* ---------- 對話框 ---------- */
+dialog{border:0;border-radius:var(--radius-lg);padding:20px;width:min(92vw,420px);background:var(--surface);color:var(--text);box-shadow:var(--shadow-pop)}
+dialog::backdrop{background:rgba(15,30,25,.45);backdrop-filter:blur(2px)}
+dialog h2{font:700 var(--text-lg) var(--font-sans)}
+
+/* ---------- 底部儲存列 ---------- */
+#savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--border);box-shadow:var(--shadow-bar);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:none;align-items:center;justify-content:space-between;gap:12px;font-weight:600;font-size:14px;color:var(--success)}
+#savebar>.btn{min-width:112px}
+#savebar.dirty{background:var(--warning-soft);color:var(--on-warning-soft);border-top-color:#e6c875}
+
+@media (min-width:720px){
+  header{padding:12px 24px 14px}
+  main{padding:24px 24px 120px}
+  .card{padding:20px}
+}
 </style>
 </head>
 <body>
 <header>
-  <div class="row"><h1>每週工作回報 <small style="font-size:11px;opacity:.8">v2 個人加密版</small></h1><div><span id="sync"></span> <button onclick="reload()">重新整理</button> <button onclick="openSet()">設定</button> <button id="btnOut" onclick="logout()" style="display:none">登出</button></div></div>
-  <div class="weeknav" id="weeknav" style="display:none"><button onclick="shiftWeek(-1)">◀</button><b id="wk"></b><button onclick="shiftWeek(1)">▶</button><button onclick="thisWeek()">本週</button></div>
+  <div class="row"><h1>每週工作回報 <small style="font-size:11px;opacity:.8">v3</small></h1><div><span id="sync"></span> <button onclick="reload()">重新整理</button> <button onclick="openSet()">設定</button> <button id="btnOut" onclick="logout()" style="display:none">登出</button></div></div>
+  <div class="weeknav" id="weeknav" style="display:none"><button onclick="shiftWeek(-1)" aria-label="上一週">‹</button><b id="wk"></b><button onclick="shiftWeek(1)" aria-label="下一週">›</button><button onclick="thisWeek()">本週</button></div>
 </header>
 <nav id="who" style="display:none"></nav>
 <main id="app"></main>
@@ -328,7 +432,7 @@ function viewLogin(){
   ${ms.length?`<label>姓名</label><select id="lg_n">${ms.map(m=>`<option>${esc(m)}</option>`).join('')}</select>
   <label style="margin-top:8px">個人密碼</label><input type="password" id="lg_p" onkeydown="if(event.key==='Enter')doLogin()">
   <div style="margin-top:12px"><button class="btn" onclick="doLogin()">登入</button></div>`
-  :`<div class="muted">尚未建立人員,請管理者先登入新增。</div>`}</div>
+  :`<div class="empty">尚未建立人員,請管理者先登入新增。</div>`}</div>
   <div class="card"><h2>管理者登入</h2>
   <input type="password" id="lg_ap" placeholder="管理密碼" onkeydown="if(event.key==='Enter')doAdminLogin()">
   <div style="margin-top:10px"><button class="btn g" onclick="doAdminLogin()">管理者登入</button></div></div>`;
@@ -344,7 +448,7 @@ function openTab(i,keep){
 function viewOverview(){
   const ms=members(),ws=S.ws;
   let h='';
-  if(!ms.length)h+=`<div class="card"><div class="muted">還沒有人員,請在下方新增。</div></div>`;
+  if(!ms.length)h+=`<div class="card"><div class="empty">還沒有人員,請在下方新增。</div></div>`;
   ms.forEach((m,i)=>{
     const P=S.all[m];
     if(!P){h+=`<div class="card"><h2>${esc(m)}</h2><div class="muted">無法解密這位的資料。</div></div>`;return}
@@ -364,7 +468,7 @@ function viewOverview(){
     <div class="muted" style="margin-top:6px">新增人員時由你設定「初始密碼」,再告知本人,本人登入後可自行變更。刪除只是隱藏,資料仍保留;用同名字再新增即可恢復。</div></div>`;
   const sh=S.doc.shared||[];
   h+=`<div class="card"><h2>全員共用例行項目</h2>
-    ${sh.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span>${esc(r.title)}<span class="tag">${{daily:'每日',weekly:'每週',monthly:'每月'}[r.freq]}</span></span><button class="btn r" onclick="delShared('${r.id}')">刪除</button></div>`).join('')||'<div class="muted">尚無共用項目</div>'}
+    ${sh.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span>${esc(r.title)}<span class="tag">${{daily:'每日',weekly:'每週',monthly:'每月'}[r.freq]}</span></span><button class="btn r" onclick="delShared('${r.id}')">刪除</button></div>`).join('')||'<div class="empty">尚無共用項目</div>'}
     <div class="grid" style="margin-top:8px"><div class="full"><label>新增共用項目名稱(每位同仁都會看到)</label><input type="text" id="sh_t"></div>
     <div><label>頻率</label><select id="sh_f"><option value="daily">每日</option><option value="weekly">每週</option><option value="monthly">每月</option></select></div>
     <div style="align-self:end"><button class="btn" onclick="addShared()">新增</button></div></div></div>`;
@@ -377,7 +481,7 @@ function adhocCard(){
   const P=S.P,ws=S.ws,td=today();
   const as=adhocFor(P,ws).sort((a,b)=>(a.status==='完成')-(b.status==='完成')||(a.due||'9').localeCompare(b.due||'9'));
   let h=`<div class="card"><h2>${S.pname===ADVISOR?'老闆交辦事項':'三、老闆臨時交辦'}<span><button class="btn s" onclick="addAdhoc()">＋新增</button> <button class="btn g s" onclick="savePerson()">儲存</button></span></h2>`;
-  if(!as.length)h+=`<div class="muted">本週沒有交辦事項</div>`;
+  if(!as.length)h+=`<div class="empty">本週沒有交辦事項</div>`;
   as.forEach(a=>{
     const late=a.status!=='完成'&&a.due&&a.due<td;
     h+=`<div class="item ${late?'late':''} ${a.status==='完成'?'done':''}"><div class="grid">
@@ -410,14 +514,14 @@ function viewPerson(){
   h+=`<h3>每日(週一至週五)</h3>`;
   const daily=rt('daily');
   if(daily.length){
-    h+=`<div class="scroll"><table><tr><th class="t">項目</th>${[1,2,3,4,5].map(i=>`<th ${ds[i]===td?'style="color:var(--pri)"':''}>${DAYS[i]}<br><small>${ds[i].slice(8)}</small></th>`).join('')}</tr>`;
+    h+=`<div class="scroll"><table><tr><th class="t">項目</th>${[1,2,3,4,5].map(i=>`<th ${ds[i]===td?'style="color:var(--accent);background:var(--accent-soft)"':''}>${DAYS[i]}<br><small>${ds[i].slice(8)}</small></th>`).join('')}</tr>`;
     daily.forEach(r=>{h+=`<tr><td class="t">${esc(r.title)}${r.shared?'<span class="tag">共用</span>':''}</td>${[1,2,3,4,5].map(i=>`<td><input type="checkbox" ${P.checks[ckKey(r,ds[i])]?'checked':''} onchange="tick('${r.id}','${ds[i]}',this.checked)"></td>`).join('')}</tr>`});
     h+=`</table></div>`;
-  }else h+=`<div class="muted">尚無每日例行,請在下方新增</div>`;
+  }else h+=`<div class="empty">尚無每日例行,請在下方新增</div>`;
   for(const [f,label] of [['weekly','每週'],['monthly','每月']]){
     h+=`<h3>${label}</h3>`;
-    rt(f).forEach(r=>{const p=periodKey(r,ws);h+=`<label style="display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin-bottom:6px"><input type="checkbox" ${P.checks[ckKey(r,p)]?'checked':''} onchange="tick('${r.id}','${p}',this.checked)">${esc(r.title)}${r.shared?'<span class="tag">共用</span>':''}${f==='monthly'?`<span class="tag">${p.slice(5)}月${r.day?'・每月'+r.day+'日前':''}</span>`:''}</label>`});
-    if(!rt(f).length)h+=`<div class="muted">尚無${label}例行</div>`;
+    rt(f).forEach(r=>{const p=periodKey(r,ws);h+=`<label class="chk"><input type="checkbox" ${P.checks[ckKey(r,p)]?'checked':''} onchange="tick('${r.id}','${p}',this.checked)">${esc(r.title)}${r.shared?'<span class="tag">共用</span>':''}${f==='monthly'?`<span class="tag">${p.slice(5)}月${r.day?'・每月'+r.day+'日前':''}</span>`:''}</label>`});
+    if(!rt(f).length)h+=`<div class="empty">尚無${label}例行</div>`;
   }
   h+=`<details open style="margin-top:10px"><summary class="muted">新增 / 管理我的例行項目</summary>
     ${P.routines.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span>${esc(r.title)}<span class="tag">${{daily:'每日',weekly:'每週',monthly:'每月'}[r.freq]}</span></span><span><button class="btn g s" onclick="renameRoutine('${r.id}')">修改</button> <button class="btn r" onclick="delRoutine('${r.id}')">刪除</button></span></div>`).join('')}
@@ -430,7 +534,7 @@ function viewPerson(){
 
   const ps=ensureWeek(P,ws).projects;
   h+=`<div class="card"><h2>二、專案工作<span><button class="btn s" onclick="addProject()">＋新增</button> <button class="btn g s" onclick="savePerson()">儲存</button></span></h2>`;
-  if(!ps.length)h+=`<div class="muted">本週尚無專案項目</div>`;
+  if(!ps.length)h+=`<div class="empty">本週尚無專案項目</div>`;
   ps.forEach(p=>{
     const late=p.status!=='完成'&&p.due&&p.due<td;
     h+=`<div class="item ${late?'late':''} ${p.status==='完成'?'done':''}"><div class="grid">
@@ -471,7 +575,7 @@ async function renameRoutine(id){
 function delRoutine(id){if(!confirm('刪除這個例行項目?'))return;S.P.routines=S.P.routines.filter(r=>r.id!==id);ch();render()}
 function addProject(){ensureWeek(S.P,S.ws).projects.push({id:uid(),name:'',assigned:today(),due:'',work:'',progress:0,status:'進行中',next:'',help:''});ch();render()}
 const findP=id=>ensureWeek(S.P,S.ws).projects.find(p=>p.id===id);
-function upP(id,k,v){const p=findP(id);if(!p)return;p[k]=k==='progress'?Math.max(0,Math.min(100,+v||0)):v;ch();if(k==='status'||k==='due')refreshKpi()}
+function upP(id,k,v){const p=findP(id);if(!p)return;p[k]=k==='progress'?Math.max(0,Math.min(100,+v||0)):v;if(k==='status'&&v==='完成')p.progress=100;ch();if(k==='status'||k==='due')refreshKpi()}
 function delP(id){if(!confirm('刪除這個專案項目?'))return;const w=ensureWeek(S.P,S.ws);w.projects=w.projects.filter(p=>p.id!==id);ch();render()}
 function addAdhoc(){S.P.adhoc.push({id:uid(),title:'',created:today(),due:'',status:'未處理',note:''});ch();render()}
 function upA(id,k,v){const a=S.P.adhoc.find(x=>x.id===id);if(!a)return;a[k]=v;if(k==='status')a.doneDate=v==='完成'?today():'';ch();if(k==='status'||k==='due')refreshKpi()}
